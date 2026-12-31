@@ -1,3 +1,5 @@
+<img src="icone.png" width="128" alt="Ícone do Babá de Olho: um olho com a lua na íris">
+
 # Babá de Olho
 
 Monitor de bebê local: o Mac fica com o bebê e o iPhone mostra imagem e som pelo Safari, no mesmo Wi-Fi. Sem nuvem e sem conta.
@@ -21,7 +23,7 @@ Requer Mac com Apple Silicon, macOS 26 ou mais novo e as ferramentas de linha de
 ./construir.sh
 ```
 
-O `Babá de Olho.app` é criado na pasta acima desta. Na primeira abertura, permita câmera e microfone.
+O `Babá de Olho.app` é criado na pasta acima desta. Arraste-o para Aplicativos. Na primeira abertura, permita câmera e microfone.
 Cada nova compilação muda a assinatura local do app, então o macOS pode pedir as permissões de novo.
 
 ## Usar
@@ -54,4 +56,5 @@ Usa imagem e som simulados, com "TESTE" escrito na tela.
 |---|---|
 | `main.swift` | App do Mac: captura, servidor, energia e janela |
 | `pagina.html` | Página do iPhone, com o alarme |
+| `icone.swift` | Desenha o ícone do Mac e do iPhone |
 | `construir.sh` | Compila e assina o app localmente |

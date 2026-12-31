@@ -7,16 +7,25 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 main.swift -o "$APP/Contents/MacOS/BabaDeOlho"
 cp pagina.html "$APP/Contents/Resources/"
+TMP=$(mktemp -d)
+swift icone.swift "$TMP"
+iconutil -c icns "$TMP/Icone.iconset" -o "$APP/Contents/Resources/Icone.icns"
+cp "$TMP/iphone.png" "$APP/Contents/Resources/"
+rm -rf "$TMP"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>BabaDeOlho</string>
+<key>CFBundleIconFile</key><string>Icone</string>
+<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.lifestyle</string>
+<key>LSMultipleInstancesProhibited</key><true/>
 <key>CFBundleIdentifier</key><string>local.babadeolho</string>
 <key>CFBundleName</key><string>Babá de Olho</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCameraUsageDescription</key><string>Para mostrar o bebê no seu iPhone, só pelo seu Wi-Fi.</string>

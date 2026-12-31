@@ -51,13 +51,14 @@ final class Server {
     let queue = DispatchQueue(label: "servidor")
     let code: String
     let page: Data
+    let icon: Data
     private var http: NWListener?
     private var ws: NWListener?
     private var clients: [ObjectIdentifier: Client] = [:]
     var onClients: ((Int) -> Void)?
     var onProblem: ((String?) -> Void)?
 
-    init(code: String, page: Data) { self.code = code; self.page = page }
+    init(code: String, page: Data, icon: Data) { self.code = code; self.page = page; self.icon = icon }
 
     func start() { queue.async { self.startHTTP(); self.startWS() } }
 
@@ -107,10 +108,12 @@ final class Server {
                 return
             }
             let line = String(decoding: all.prefix(200), as: UTF8.self).split(separator: "\r\n").first ?? ""
-            let ok = line.hasPrefix("GET / ") || line.hasPrefix("GET /?")
-            let body = ok ? self.page : Data("Nao encontrado".utf8)
+            let path = line.split(separator: " ").dropFirst().first?.split(separator: "?").first.map(String.init) ?? ""
+            let icon = path == "/icone.png"
+            let ok = line.hasPrefix("GET ") && (path == "/" || icon)
+            let body = !ok ? Data("Nao encontrado".utf8) : icon ? self.icon : self.page
             let head = "HTTP/1.1 \(ok ? "200 OK" : "404 Not Found")\r\n"
-                + "Content-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\n"
+                + "Content-Type: \(icon ? "image/png" : "text/html; charset=utf-8")\r\nContent-Length: \(body.count)\r\n"
                 + "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
             c.send(content: Data(head.utf8) + body, contentContext: .finalMessage, isComplete: true,
                    completion: .contentProcessed { _ in c.cancel() })
@@ -408,10 +411,11 @@ final class Model: ObservableObject {
     private var timer: Timer?
 
     init() {
-        guard let u = Bundle.main.url(forResource: "pagina", withExtension: "html"), let page = try? Data(contentsOf: u) else {
-            fatalError("pagina.html não encontrada no app")
+        guard let u = Bundle.main.url(forResource: "pagina", withExtension: "html"), let page = try? Data(contentsOf: u),
+              let iu = Bundle.main.url(forResource: "iphone", withExtension: "png"), let icon = try? Data(contentsOf: iu) else {
+            fatalError("arquivos da página não encontrados no app")
         }
-        server = Server(code: code, page: page)
+        server = Server(code: code, page: page, icon: icon)
         server.onClients = { n in DispatchQueue.main.async { self.clients = n } }
         server.onProblem = { p in DispatchQueue.main.async { self.problem = p } }
         capture.onJPEG = { [server] in server.video($0) }
@@ -491,68 +495,173 @@ struct Preview: NSViewRepresentable {
 }
 
 struct Row: View {
-    let ok: Bool, text: String
+    let ok: Bool, icon: String, title: String, detail: String
     var body: some View {
-        Label(text, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-            .foregroundStyle(ok ? .green : .orange)
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.title3).frame(width: 26)
+                .foregroundStyle(ok ? Color.green : Color.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.callout.weight(.semibold))
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).frame(height: 52)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct Main: View {
     @ObservedObject var m: Model
-    var qr: NSImage {
+    let qr: NSImage
+
+    init(m: Model) {
+        self.m = m
         let f = CIFilter.qrCodeGenerator()
         f.message = Data(m.url.utf8)
         let r = NSCIImageRep(ciImage: f.outputImage!.transformed(by: .init(scaleX: 8, y: 8)))
-        let i = NSImage(size: r.size); i.addRepresentation(r); return i
+        qr = NSImage(size: r.size)
+        qr.addRepresentation(r)
     }
+
+    /// (tudo certo, frase do topo)
+    var summary: (Bool, String) {
+        if m.denied { return (false, "Falta permitir a câmera ou o microfone") }
+        if let p = m.problem { return (false, p) }
+        if !m.videoOK { return (false, "Câmera sem imagem") }
+        if !m.audioOK { return (false, "Microfone sem som") }
+        if m.clients == 0 { return (false, "Pronto. Conecte o iPhone") }
+        if !m.plugged { return (false, "Monitorando na bateria") }
+        return (true, "Monitorando")
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack {
-                    Color.black
-                    if let s = m.session { Preview(session: s) } else { Text(testMode ? "Modo de teste" : "Aguardando a câmera…").foregroundStyle(.gray) }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Babá de Olho").font(.title2.bold())
+                    Label(summary.1, systemImage: summary.0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .font(.callout).foregroundStyle(summary.0 ? .green : .orange)
                 }
-                .frame(width: 400, height: 225).clipShape(RoundedRectangle(cornerRadius: 12))
-                Row(ok: m.clients > 0, text: m.clients > 0 ? "\(m.clients) aparelho(s) assistindo" : "Nenhum iPhone assistindo")
-                Row(ok: m.videoOK, text: m.videoOK ? "Câmera funcionando" : "Câmera sem imagem")
-                Row(ok: m.audioOK, text: m.audioOK ? "Microfone funcionando" : "Microfone sem som")
-                Row(ok: m.plugged, text: m.plugged ? "Na tomada (\(m.battery)%)" : "Na bateria (\(m.battery)%): ligue na tomada")
-                Row(ok: m.awake, text: m.awake ? "Repouso automático bloqueado" : "Não consegui bloquear o repouso")
-                if let p = m.problem { Row(ok: false, text: p) }
+                Spacer()
                 if m.denied {
-                    Button("Liberar câmera e microfone nos Ajustes…") {
+                    Button("Abrir Ajustes…") {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
-                    }
+                    }.controlSize(.large)
                 }
             }
-            VStack(spacing: 10) {
-                Text("Aponte a câmera do iPhone").font(.headline)
-                Image(nsImage: qr).interpolation(.none).resizable().frame(width: 220, height: 220)
-                    .padding(8).background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
-                Text("http://\(Model.host):\(String(httpPort))").textSelection(.enabled).font(.callout)
-                if let ip = Model.ip { Text("ou http://\(ip):\(String(httpPort))").textSelection(.enabled).font(.caption).foregroundStyle(.secondary) }
-                Text("Código: \(m.code)").textSelection(.enabled).font(.system(.callout, design: .monospaced))
-                Text("Não feche a tampa do Mac: isso desliga a câmera.").font(.caption).foregroundStyle(.orange)
-            }.frame(width: 260)
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 10) {
+                    ZStack {
+                        Color.black
+                        if let s = m.session, !m.denied { Preview(session: s) } else {
+                            Text(testMode ? "Modo de teste" : "Aguardando a câmera").foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 480, height: 270).clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("Imagem da câmera")
+                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                        GridRow {
+                            Row(ok: m.videoOK, icon: "video.fill", title: "Câmera", detail: m.videoOK ? "Funcionando" : "Sem imagem")
+                            Row(ok: m.audioOK, icon: "mic.fill", title: "Microfone", detail: m.audioOK ? "Funcionando" : "Sem som")
+                        }
+                        GridRow {
+                            Row(ok: m.plugged, icon: m.plugged ? "powerplug.fill" : "battery.50percent",
+                                title: m.plugged ? "Na tomada" : "Na bateria", detail: m.plugged ? "\(m.battery)%" : "\(m.battery)%. Ligue na tomada")
+                            Row(ok: m.awake, icon: "moon.zzz.fill", title: "Repouso", detail: m.awake ? "Bloqueado" : "Não foi bloqueado")
+                        }
+                    }.frame(width: 480)
+                }
+                VStack(spacing: 12) {
+                    Text(m.clients == 0 ? "Conectar o iPhone" : m.clients == 1 ? "1 aparelho assistindo" : "\(m.clients) aparelhos assistindo")
+                        .font(.headline)
+                    Image(nsImage: qr).interpolation(.none).resizable().frame(width: 190, height: 190)
+                        .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityLabel("QR code para abrir no iPhone")
+                    Text("Aponte a câmera do iPhone. Os dois aparelhos precisam estar no mesmo Wi-Fi.")
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Copiar link", systemImage: "doc.on.doc") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(m.url, forType: .string)
+                    }
+                    Text("Código \(m.code)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                .padding(16).frame(width: 260, height: 394)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+            }
+            Label("Deixe a tampa aberta: fechá-la desliga a câmera. Este app é um apoio e não substitui ir ver o bebê.", systemImage: "laptopcomputer")
+                .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(24).preferredColorScheme(.dark)
+        .padding(.horizontal, 24).padding(.bottom, 20).padding(.top, 8)
+        .fixedSize()
+        .background(LinearGradient(colors: [Color(red: 0.10, green: 0.13, blue: 0.28), Color(red: 0.05, green: 0.07, blue: 0.15)],
+                                   startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var window: NSWindow!
+
+    private func buildMenu() {
+        let bar = NSMenu()
+        func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let top = NSMenuItem(), m = NSMenu(title: title)
+            items.forEach(m.addItem)
+            top.submenu = m
+            bar.addItem(top)
+            return m
+        }
+        func item(_ t: String, _ a: Selector, _ k: String = "", _ target: AnyObject? = nil) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: a, keyEquivalent: k)
+            i.target = target
+            return i
+        }
+        let others = item("Ocultar Outros", #selector(NSApplication.hideOtherApplications(_:)), "h")
+        others.keyEquivalentModifierMask = [.command, .option]
+        _ = menu("Babá de Olho", [
+            item("Sobre o Babá de Olho", #selector(about), "", self), .separator(),
+            item("Ocultar Babá de Olho", #selector(NSApplication.hide(_:)), "h"), others,
+            item("Mostrar Tudo", #selector(NSApplication.unhideAllApplications(_:))), .separator(),
+            item("Encerrar Babá de Olho", #selector(NSApplication.terminate(_:)), "q")])
+        _ = menu("Editar", [item("Copiar", #selector(NSText.copy(_:)), "c"), item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a")])
+        NSApp.windowsMenu = menu("Janela", [
+            item("Fechar", #selector(NSWindow.performClose(_:)), "w"), item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Mostrar Babá de Olho", #selector(showWindow), "0", self)])
+        NSApp.mainMenu = bar
+    }
+
+    @objc func about() {
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(
+            string: "Imagem e som do bebê no seu iPhone, só pelo Wi-Fi de casa.",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
+    }
+    @objc func showWindow() { window.makeKeyAndOrderFront(nil) }
+
     func applicationDidFinishLaunching(_ n: Notification) {
-        let menu = NSMenu(), item = NSMenuItem(), sub = NSMenu()
-        sub.addItem(withTitle: "Encerrar Babá de Olho", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.submenu = sub; menu.addItem(item); NSApp.mainMenu = menu
-        window = NSWindow(contentRect: .zero, styleMask: [.titled, .miniaturizable, .closable], backing: .buffered, defer: false)
+        // Duas cópias abertas disputariam a câmera e as portas.
+        let me = NSRunningApplication.current
+        if let id = me.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0 != me }) {
+            log("já está aberto; mostrando a janela existente")
+            other.activate()
+            exit(0)
+        }
+        buildMenu()
+        window = NSWindow(contentRect: .zero, styleMask: [.titled, .miniaturizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = testMode ? "Babá de Olho (TESTE)" : "Babá de Olho"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: Main(m: model))
         window.setContentSize(window.contentView!.fittingSize)
         window.center()
+        window.setFrameAutosaveName("principal")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         model.start()
