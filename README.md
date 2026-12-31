@@ -2,14 +2,25 @@
 
 # Babá de Olho: use o MacBook como babá eletrônica e veja o bebê no iPhone
 
-**Babá de Olho** é um app para Mac que transforma o MacBook em **babá eletrônica com câmera e som**. O Mac fica no quarto com o bebê, e você acompanha a imagem e o som ao vivo no Safari do iPhone, pelo Wi-Fi de casa.
+**Babá de Olho** é um app para Mac que transforma o MacBook em **babá eletrônica com câmera e som**. O Mac fica no quarto com o bebê, e você acompanha a imagem e o som ao vivo no Safari do iPhone, pelo mesmo Wi-Fi.
 
 Não precisa instalar nada no iPhone, criar conta nem pagar assinatura. A imagem vai direto do Mac para o iPhone, sem passar pela nuvem.
 
 > **Importante:** é um apoio e não substitui a supervisão de um adulto. Não é um dispositivo médico nem de segurança. Teste tudo antes de usar com o bebê.
 
+## A história: esqueci a babá eletrônica em casa
+
+Se você tem filho pequeno, conhece a lista: fralda, roupa extra, mamadeira, brinquedo. Um dia eu saí de casa e só depois percebi o que tinha ficado para trás: **a babá eletrônica**.
+
+Eu precisava monitorar meu filho e não tinha como. Mas tinha um MacBook, com câmera e microfone, e um iPhone no bolso. Por que um não podia cuidar da imagem e o outro me mostrar?
+
+O que eu queria era simples: deixar o Mac perto dele, ver e ouvir pelo iPhone e **não correr o risco de o Mac dormir e a imagem parar sem eu perceber**. Foi daí que nasceu o Babá de Olho, e é por isso que ele toca uma sirene quando o sinal cai.
+
+Deixei o código aberto para outros pais e mães que passem pelo mesmo aperto. Se você também esqueceu a babá eletrônica, espero que ajude.
+
 ## Para que serve
 
+- Improvisar quando você **esqueceu a babá eletrônica** em casa ou está viajando.
 - Usar um MacBook que você já tem como **monitor de bebê**, sem comprar uma câmera.
 - Ver e ouvir o bebê pelo iPhone enquanto você está em outro cômodo.
 - Ter uma **babá eletrônica por Wi-Fi local**, sem enviar vídeo do seu filho para a internet.
@@ -82,7 +93,10 @@ Não. O monitor abre no Safari, e você pode salvá-lo na Tela de Início.
 **O vídeo do bebê vai para a internet?**
 Não. A transmissão fica na rede local, e o app não usa servidores externos nem grava vídeo.
 
-**Funciona fora de casa, pelo 4G ou 5G?**
+**Esqueci a babá eletrônica e estou viajando. Funciona no Wi-Fi do hotel?**
+Depende. Muitas redes de hotel impedem que os aparelhos conversem entre si, e a transmissão não é criptografada. Prefira uma rede de confiança, como a da casa de parentes.
+
+**Funciona pelo 4G ou 5G, longe do bebê?**
 Não. O iPhone precisa estar no mesmo Wi-Fi que o Mac.
 
 **Funciona em Android?**
@@ -111,6 +125,10 @@ Usa imagem e som simulados, com "TESTE" escrito na tela, nas portas 8430 e 8431 
 | `icone.swift` | Desenha o ícone do Mac e do iPhone |
 | `construir.sh` | Compila e assina o app localmente |
 
+## Licença
+
+Código aberto sob a [licença MIT](LICENSE): você pode usar, modificar e compartilhar, mantendo o aviso de licença. O app é fornecido sem garantia.
+
 ## In English
 
-**Babá de Olho** ("keeping an eye out") is a baby monitor app for Mac. It turns a MacBook into a local Wi-Fi baby monitor: the Mac's camera and microphone stream live to Safari on an iPhone, with no cloud, account or iPhone app. The iPhone sounds an alarm if the signal drops. The interface is in Brazilian Portuguese.
+**Babá de Olho** ("keeping an eye out") is a baby monitor app for Mac. It turns a MacBook into a local Wi-Fi baby monitor: the Mac's camera and microphone stream live to Safari on an iPhone, with no cloud, account or iPhone app. The iPhone sounds an alarm if the signal drops. The interface is in Brazilian Portuguese. Open source under the MIT License.
