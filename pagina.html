@@ -71,11 +71,12 @@
 <script>
 const $ = id => document.getElementById(id);
 const LIMITE = 6000;               // ms sem imagem, som ou estado até o alarme tocar
-let ctx, ganho, ws, ativo = false, mudo = false, proximo = 0, alarmeAte = 0, avisoSaida = '';
+let ctx, ganho, ws, ativo = false, aceito = false, mudo = false, proximo = 0, alarmeAte = 0, avisoSaida = '';
 let tImg = 0, tSom = 0, tEstado = 0, tBarulho = 0, tBipe = 0, estado = {}, urlAntiga, timers = [];
 
 const guarda = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-                 set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+                 set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+                 del: k => { try { localStorage.removeItem(k); } catch {} } };
 const doLink = location.hash.slice(1).toUpperCase();
 $('codigo').value = doLink || guarda.get('codigo') || '';
 if ($('codigo').value.length === 10) $('pedeCodigo').hidden = true; // link ou já pareado: basta um toque
@@ -89,7 +90,7 @@ function sirene() { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { bip
 
 function conectar() {
   if (!ativo) return;
-  const s = ws = new WebSocket(`ws://${location.hostname}:8421`);
+  const s = ws = new WebSocket(`ws://${location.hostname}:${+location.port + 1}`);
   s.binaryType = 'arraybuffer';
   const desiste = setTimeout(() => s.close(), 4000);
   s.onopen = () => { clearTimeout(desiste); s.send($('codigo').value.trim().toUpperCase()); };
@@ -98,7 +99,8 @@ function conectar() {
     if (s !== ws) return;
     if (typeof e.data === 'string') {
       const m = JSON.parse(e.data);
-      if (m.erro) { parar('Código incorreto. Confira o código na janela do Mac.'); $('pedeCodigo').hidden = false; return; }
+      if (m.erro) { recusado(m.erro); return; }
+      aceito = true;
       guarda.set('codigo', $('codigo').value.trim().toUpperCase());
       estado = m; if (!m.dormindo) tEstado = Date.now();
       return;
@@ -106,6 +108,19 @@ function conectar() {
     const tipo = new Uint8Array(e.data, 0, 1)[0];
     if (tipo === 1) imagem(e.data.slice(1)); else if (tipo === 2) som(e.data.slice(1));
   };
+}
+
+function recusado(erro) {
+  const usado = $('codigo').value.trim().toUpperCase(), salvo = guarda.get('codigo');
+  // Ícone antigo da Tela de Início: tenta o último código que funcionou neste aparelho.
+  if (erro === 'codigo' && salvo && salvo !== usado) { $('codigo').value = salvo; ws.close(); return; }
+  if (salvo === usado) guarda.del('codigo');
+  const estavaVendo = aceito;
+  parar(erro === 'trocado' || estavaVendo
+    ? 'O MONITORAMENTO PAROU: o código foi trocado no Mac. Abra o link novo ou digite o código novo.'
+    : 'Código incorreto. Confira o código na janela do Mac.');
+  if (estavaVendo) for (let i = 0; i < 4; i++) setTimeout(sirene, i * 1000);
+  $('codigo').value = ''; $('pedeCodigo').hidden = false;
 }
 
 function imagem(buf) {
@@ -167,7 +182,7 @@ $('comecar').onclick = () => {
   ganho = ctx.createGain(); ganho.gain.value = mudo ? 0 : +$('volume').value;
   const lim = ctx.createDynamicsCompressor(); ganho.connect(lim).connect(ctx.destination);
   estado = { video: true, audio: true, tomada: true, bateria: 100 };
-  tImg = tSom = tEstado = Date.now(); proximo = 0; avisoSaida = ''; ativo = true;
+  tImg = tSom = tEstado = Date.now(); proximo = 0; avisoSaida = ''; aceito = false; ativo = true;
   $('erro').hidden = true; $('inicio').hidden = true; $('monitor').hidden = false;
   manterTela(); conectar();
   timers = [setInterval(vigiar, 1000), setInterval(() => { if (ws?.readyState === 1) ws.send('oi'); }, 2000)];

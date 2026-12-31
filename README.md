@@ -37,6 +37,11 @@ Cada nova compilação muda a assinatura local do app, então o macOS pode pedir
 
 No iPhone: Bloqueio Automático em **Nunca**, na tomada, volume alto e a página sempre aberta.
 
+### Quem pode assistir
+
+Quem tem o link e está no mesmo Wi-Fi pode assistir, em mais de um aparelho ao mesmo tempo. O Handoff só aparece em aparelhos da mesma Conta Apple.
+Para tirar o acesso de todos, clique em **Trocar…** ao lado do código: os aparelhos são desconectados com um aviso sonoro e os links antigos deixam de funcionar.
+
 ## Limites
 
 - Com o iPhone bloqueado ou em outro app, o som e o alarme podem parar.
@@ -48,10 +53,10 @@ No iPhone: Bloqueio Automático em **Nunca**, na tomada, volume alto e a página
 ## Testar sem a câmera
 
 ```bash
-open -n "../Babá de Olho.app" --args --teste
+"../Babá de Olho.app/Contents/MacOS/BabaDeOlho" --teste
 ```
 
-Usa imagem e som simulados, com "TESTE" escrito na tela.
+Usa imagem e som simulados, com "TESTE" escrito na tela, nas portas 8430 e 8431 e com um código separado. Pode rodar junto com o monitor de verdade.
 
 ## Arquivos
 

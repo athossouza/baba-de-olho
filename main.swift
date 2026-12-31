@@ -12,10 +12,10 @@ import Security
 import SwiftUI
 import SystemConfiguration
 
-let httpPort: UInt16 = 8420
-let wsPort: UInt16 = 8421
-/// `--teste` usa imagem e som simulados, sem tocar na câmera. A imagem mostra "TESTE".
+/// `--teste` usa imagem e som simulados, com portas e código próprios, para não atrapalhar o monitor de verdade.
 let testMode = CommandLine.arguments.contains("--teste")
+let httpPort: UInt16 = testMode ? 8430 : 8420
+let wsPort: UInt16 = httpPort + 1 // a página conta com isso
 
 func log(_ s: String) {
     FileHandle.standardError.write("\(Date().formatted(.iso8601)) \(s)\n".data(using: .utf8)!)
@@ -23,16 +23,22 @@ func log(_ s: String) {
 
 // MARK: - Código de acesso
 
-/// Código aleatório e fixo, para o iPhone continuar pareado entre um uso e outro.
+private let codeKey = testMode ? "codigo-teste" : "codigo"
+
+/// O código fica guardado, para o iPhone continuar pareado entre um uso e outro.
 func loadAccessCode() -> String {
-    if let c = UserDefaults.standard.string(forKey: "codigo"), c.count == 10 { return c }
+    if let c = UserDefaults.standard.string(forKey: codeKey), c.count == 10 { return c }
+    return newAccessCode()
+}
+
+func newAccessCode() -> String {
     let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") // 32 símbolos
     var bytes = [UInt8](repeating: 0, count: 10)
     guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
         fatalError("sem gerador de números aleatórios")
     }
     let code = String(bytes.map { alphabet[Int($0) % 32] })
-    UserDefaults.standard.set(code, forKey: "codigo")
+    UserDefaults.standard.set(code, forKey: codeKey)
     return code
 }
 
@@ -41,6 +47,7 @@ func loadAccessCode() -> String {
 final class Client {
     let conn: NWConnection
     var authed = false
+    var revoked = false
     var pendingVideo = 0
     var pendingAudio = 0
     var lastSeen = Date()
@@ -49,7 +56,7 @@ final class Client {
 
 final class Server {
     let queue = DispatchQueue(label: "servidor")
-    let code: String
+    private var code: String // só na fila do servidor
     let page: Data
     let icon: Data
     private var http: NWListener?
@@ -61,6 +68,21 @@ final class Server {
     init(code: String, page: Data, icon: Data) { self.code = code; self.page = page; self.icon = icon }
 
     func start() { queue.async { self.startHTTP(); self.startWS() } }
+
+    /// Troca o código e desconecta todos; cada iPhone avisa que parou de monitorar.
+    func change(code new: String) {
+        queue.async {
+            self.code = new
+            for cl in self.clients.values {
+                cl.revoked = true
+                cl.authed = false // para de receber imagem e som já
+                self.send(cl, Data(#"{"erro":"trocado"}"#.utf8), .text) { _ in }
+                self.queue.asyncAfter(deadline: .now() + 0.5) { self.drop(cl) }
+            }
+            self.notify()
+            log("código trocado")
+        }
+    }
 
     private func listen(_ params: NWParameters, _ port: UInt16, retry: @escaping () -> Void,
                         accept: @escaping (NWConnection) -> Void) -> NWListener? {
@@ -156,7 +178,7 @@ final class Server {
             let meta = ctx?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
             if err != nil || meta == nil || meta?.opcode == .close { self.drop(cl); return }
             cl.lastSeen = Date()
-            if !cl.authed, let d {
+            if !cl.authed, !cl.revoked, let d {
                 if String(decoding: d, as: UTF8.self) == self.code {
                     cl.authed = true
                     self.notify()
@@ -404,7 +426,8 @@ final class Model: ObservableObject {
     @Published var denied = false
     @Published var awake = false
     @Published var session: AVCaptureSession?
-    let code = loadAccessCode()
+    @Published var code: String
+    var onCodeChange: (() -> Void)?
     let power = Power()
     let capture = Capture()
     let server: Server
@@ -415,6 +438,8 @@ final class Model: ObservableObject {
               let iu = Bundle.main.url(forResource: "iphone", withExtension: "png"), let icon = try? Data(contentsOf: iu) else {
             fatalError("arquivos da página não encontrados no app")
         }
+        let code = loadAccessCode()
+        self.code = code
         server = Server(code: code, page: page, icon: icon)
         server.onClients = { n in DispatchQueue.main.async { self.clients = n } }
         server.onProblem = { p in DispatchQueue.main.async { self.problem = p } }
@@ -446,6 +471,20 @@ final class Model: ObservableObject {
     func copyLink() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url, forType: .string)
+    }
+
+    func changeCode() {
+        let a = NSAlert()
+        a.messageText = "Trocar o código de acesso?"
+        a.informativeText = "Todos os aparelhos serão desconectados e os links antigos vão parar de funcionar. "
+            + "Para voltar a monitorar, abra o link novo em cada um."
+            + (clients > 0 ? "\n\nAgora: \(clients) aparelho(s) assistindo." : "")
+        a.addButton(withTitle: "Cancelar")
+        a.addButton(withTitle: "Trocar código").hasDestructiveAction = true
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        code = newAccessCode()
+        server.change(code: code)
+        onCodeChange?()
     }
 
     /// Abre a janela do AirDrop; no iPhone, o link abre no Safari.
@@ -531,15 +570,14 @@ struct Row: View {
 
 struct Main: View {
     @ObservedObject var m: Model
-    let qr: NSImage
 
-    init(m: Model) {
-        self.m = m
+    var qr: NSImage {
         let f = CIFilter.qrCodeGenerator()
         f.message = Data(m.url.utf8)
         let r = NSCIImageRep(ciImage: f.outputImage!.transformed(by: .init(scaleX: 8, y: 8)))
-        qr = NSImage(size: r.size)
-        qr.addRepresentation(r)
+        let i = NSImage(size: r.size)
+        i.addRepresentation(r)
+        return i
     }
 
     /// (tudo certo, frase do topo)
@@ -606,7 +644,10 @@ struct Main: View {
                         Button("Copiar link", systemImage: "doc.on.doc") { m.copyLink() }
                             .labelStyle(.iconOnly).help("Copiar link")
                     }
-                    Text("Código \(m.code)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    HStack(spacing: 8) {
+                        Text("Código \(m.code)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        Button("Trocar…") { m.changeCode() }.controlSize(.small).help("Desconecta todos e invalida os links antigos")
+                    }
                 }
                 .padding(16).frame(width: 260, height: 394)
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
@@ -651,7 +692,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Encerrar Babá de Olho", #selector(NSApplication.terminate(_:)), "q")])
         _ = menu("Monitor", [
             item("Enviar para o iPhone…", #selector(sendToPhone), "e", self),
-            item("Copiar Link", #selector(copyLink), "l", self)])
+            item("Copiar Link", #selector(copyLink), "l", self), .separator(),
+            item("Trocar Código…", #selector(changeCode), "", self)])
         _ = menu("Editar", [item("Copiar", #selector(NSText.copy(_:)), "c"), item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a")])
         NSApp.windowsMenu = menu("Janela", [
             item("Fechar", #selector(NSWindow.performClose(_:)), "w"), item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
@@ -666,12 +708,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func sendToPhone() { model.sendToPhone() }
     @objc func copyLink() { model.copyLink() }
+    @objc func changeCode() { model.changeCode() }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         // Duas cópias abertas disputariam a câmera e as portas.
         let me = NSRunningApplication.current
-        if let id = me.bundleIdentifier,
+        if !testMode, let id = me.bundleIdentifier,
            let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0 != me }) {
             log("já está aberto; mostrando a janela existente")
             other.activate()
@@ -691,7 +734,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         handoff.title = "Babá de Olho"
         handoff.webpageURL = URL(string: model.url)
-        handoff.isEligibleForHandoff = true
+        handoff.isEligibleForHandoff = !testMode
+        model.onCodeChange = { [unowned self] in
+            handoff.webpageURL = URL(string: model.url)
+            handoff.becomeCurrent()
+        }
         window.userActivity = handoff
         handoff.becomeCurrent()
         NSApp.activate()
