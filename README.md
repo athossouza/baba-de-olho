@@ -1,0 +1,57 @@
+# Babá de Olho
+
+Monitor de bebê local: o Mac fica com o bebê e o iPhone mostra imagem e som pelo Safari, no mesmo Wi-Fi. Sem nuvem e sem conta.
+
+> É um apoio e não substitui a supervisão de um adulto. Teste tudo antes de usar com o bebê.
+
+## O que faz
+
+- Vídeo 720p a cerca de 10 quadros por segundo e som contínuo.
+- Impede o repouso automático do Mac e da tela enquanto está aberto.
+- Se a câmera ou o microfone pararem, tenta religar sozinho.
+- Se o sinal parar por cerca de 6 segundos, o iPhone mostra tela vermelha, toca uma sirene e tenta reconectar.
+- Avisa quando o Mac sai da tomada e toca o alarme com 20% de bateria ou menos.
+- Indicador de barulho com sensibilidade ajustável.
+
+## Compilar
+
+Requer Mac com Apple Silicon, macOS 26 ou mais novo e as ferramentas de linha de comando do Xcode.
+
+```bash
+./construir.sh
+```
+
+O `Babá de Olho.app` é criado na pasta acima desta. Na primeira abertura, permita câmera e microfone.
+Cada nova compilação muda a assinatura local do app, então o macOS pode pedir as permissões de novo.
+
+## Usar
+
+1. Abra o app no Mac, na tomada e com a tampa aberta.
+2. No iPhone, no mesmo Wi-Fi, leia o QR code e abra no Safari.
+3. Toque em **Começar a monitorar** e depois em **Testar alarme**.
+
+No iPhone: Bloqueio Automático em **Nunca**, na tomada, volume alto e a página sempre aberta.
+
+## Limites
+
+- Com o iPhone bloqueado ou em outro app, o som e o alarme podem parar.
+- Fechar a tampa, desligar ou reiniciar o Mac interrompe o monitoramento. Desligue a instalação automática de atualizações do macOS.
+- O app não abre sozinho depois de reiniciar.
+- A câmera do Mac não tem visão noturna; deixe uma luz fraca acesa.
+- A transmissão exige o código do QR, mas não é criptografada. Use só em um Wi-Fi de confiança e não exponha as portas 8420 e 8421 na internet.
+
+## Testar sem a câmera
+
+```bash
+open -n "../Babá de Olho.app" --args --teste
+```
+
+Usa imagem e som simulados, com "TESTE" escrito na tela.
+
+## Arquivos
+
+| Arquivo | Conteúdo |
+|---|---|
+| `main.swift` | App do Mac: captura, servidor, energia e janela |
+| `pagina.html` | Página do iPhone, com o alarme |
+| `construir.sh` | Compila e assina o app localmente |
