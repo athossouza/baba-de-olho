@@ -29,7 +29,10 @@ Cada nova compilação muda a assinatura local do app, então o macOS pode pedir
 ## Usar
 
 1. Abra o app no Mac, na tomada e com a tampa aberta.
-2. No iPhone, no mesmo Wi-Fi, leia o QR code e abra no Safari.
+2. No iPhone, no mesmo Wi-Fi, abra a página de um destes jeitos:
+   - **QR code:** aponte a câmera para a janela do app.
+   - **AirDrop:** clique em **Enviar para o iPhone** e escolha o aparelho.
+   - **Handoff:** com o app em uso no Mac, abra o seletor de apps do iPhone e toque na sugestão. Exige a mesma Conta Apple, Bluetooth e Handoff ligados nos dois.
 3. Toque em **Começar a monitorar** e depois em **Testar alarme**.
 
 No iPhone: Bloqueio Automático em **Nunca**, na tomada, volume alto e a página sempre aberta.

@@ -45,13 +45,13 @@
   <p id="erro" class="aviso" hidden></p>
   <div id="pedeCodigo"><label for="codigo">Código que aparece no Mac</label>
     <input type="text" id="codigo" autocomplete="off" autocapitalize="characters" maxlength="10"></div>
-  <p>Antes de começar, no iPhone:</p>
+  <button class="ok" id="comecar">Começar a monitorar</button>
+  <p>Para o alarme funcionar a noite toda, no iPhone:</p>
   <ol>
     <li>Ajustes › Tela e Brilho › Bloqueio Automático › <b>Nunca</b>.</li>
     <li>Deixe o iPhone na tomada e o volume alto.</li>
     <li>Mantenha <b>esta página aberta</b>. Com a tela bloqueada ou em outro app, o som e o alarme podem parar.</li>
   </ol>
-  <button class="ok" id="comecar">Começar a monitorar</button>
 </section>
 
 <main id="monitor" hidden>
@@ -78,7 +78,7 @@ const guarda = { get: k => { try { return localStorage.getItem(k); } catch { ret
                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const doLink = location.hash.slice(1).toUpperCase();
 $('codigo').value = doLink || guarda.get('codigo') || '';
-if (doLink) $('pedeCodigo').hidden = true;
+if ($('codigo').value.length === 10) $('pedeCodigo').hidden = true; // link ou já pareado: basta um toque
 
 function bipe(freq, quando, dur, vol) {
   const o = ctx.createOscillator(), g = ctx.createGain();

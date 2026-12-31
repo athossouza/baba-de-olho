@@ -443,6 +443,23 @@ final class Model: ObservableObject {
     // O código vai depois do "#": o navegador não o envia no pedido HTTP.
     var url: String { "http://\(Self.host):\(httpPort)/#\(code)" }
 
+    func copyLink() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url, forType: .string)
+    }
+
+    /// Abre a janela do AirDrop; no iPhone, o link abre no Safari.
+    func sendToPhone() {
+        guard let u = URL(string: url), let s = NSSharingService(named: .sendViaAirDrop), s.canPerform(withItems: [u]) else {
+            let a = NSAlert()
+            a.messageText = "O AirDrop não está disponível"
+            a.informativeText = "Ligue o Wi-Fi e o Bluetooth do Mac, ou use o QR code."
+            a.runModal()
+            return
+        }
+        s.perform(withItems: [u])
+    }
+
     func start() {
         power.hold()
         awake = power.held
@@ -580,12 +597,14 @@ struct Main: View {
                     Image(nsImage: qr).interpolation(.none).resizable().frame(width: 190, height: 190)
                         .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 14))
                         .accessibilityLabel("QR code para abrir no iPhone")
-                    Text("Aponte a câmera do iPhone. Os dois aparelhos precisam estar no mesmo Wi-Fi.")
+                    Text("Aponte a câmera do iPhone ou envie o link por AirDrop. Use o mesmo Wi-Fi nos dois.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Copiar link", systemImage: "doc.on.doc") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(m.url, forType: .string)
+                    HStack(spacing: 8) {
+                        Button("Enviar para o iPhone", systemImage: "iphone.gen3.radiowaves.left.and.right") { m.sendToPhone() }
+                            .buttonStyle(.borderedProminent)
+                        Button("Copiar link", systemImage: "doc.on.doc") { m.copyLink() }
+                            .labelStyle(.iconOnly).help("Copiar link")
                     }
                     Text("Código \(m.code)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
@@ -606,6 +625,8 @@ struct Main: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var window: NSWindow!
+    /// Handoff: com o app em uso, o iPhone da mesma Conta Apple sugere abrir a página no Safari.
+    private let handoff = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
 
     private func buildMenu() {
         let bar = NSMenu()
@@ -628,6 +649,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Ocultar Babá de Olho", #selector(NSApplication.hide(_:)), "h"), others,
             item("Mostrar Tudo", #selector(NSApplication.unhideAllApplications(_:))), .separator(),
             item("Encerrar Babá de Olho", #selector(NSApplication.terminate(_:)), "q")])
+        _ = menu("Monitor", [
+            item("Enviar para o iPhone…", #selector(sendToPhone), "e", self),
+            item("Copiar Link", #selector(copyLink), "l", self)])
         _ = menu("Editar", [item("Copiar", #selector(NSText.copy(_:)), "c"), item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a")])
         NSApp.windowsMenu = menu("Janela", [
             item("Fechar", #selector(NSWindow.performClose(_:)), "w"), item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
@@ -640,6 +664,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             string: "Imagem e som do bebê no seu iPhone, só pelo Wi-Fi de casa.",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
     }
+    @objc func sendToPhone() { model.sendToPhone() }
+    @objc func copyLink() { model.copyLink() }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -663,9 +689,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.setFrameAutosaveName("principal")
         window.makeKeyAndOrderFront(nil)
+        handoff.title = "Babá de Olho"
+        handoff.webpageURL = URL(string: model.url)
+        handoff.isEligibleForHandoff = true
+        window.userActivity = handoff
+        handoff.becomeCurrent()
         NSApp.activate()
         model.start()
     }
+    func applicationDidBecomeActive(_ n: Notification) { handoff.becomeCurrent() }
     // Fechar a janela não para o monitoramento.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
