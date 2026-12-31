@@ -1,4 +1,4 @@
-<img src="icone.png" width="128" alt="Ícone do Babá de Olho: um olho com a lua na íris">
+<img src="icone.png" width="128" alt="Ícone do Babá de Olho: um olho com uma lua no lugar da íris">
 
 # Babá de Olho: use o MacBook como babá eletrônica e veja o bebê no iPhone
 
@@ -7,6 +7,8 @@
 Não precisa instalar nada no iPhone, criar conta nem pagar assinatura. A imagem vai direto do Mac para o iPhone, sem passar pela nuvem.
 
 > **Importante:** é um apoio e não substitui a supervisão de um adulto. Não é um dispositivo médico nem de segurança. Teste tudo antes de usar com o bebê.
+
+**[⬇️ Baixar para Mac](https://github.com/athossouza/baba-de-olho/releases/latest/download/Baba-de-Olho.dmg)** (grátis, macOS 14 ou mais novo) · [Como instalar](#instalar)
 
 ## A história: esqueci a babá eletrônica em casa
 
@@ -39,13 +41,25 @@ Deixei o código aberto para outros pais e mães que passem pelo mesmo aperto. S
 
 ## Instalar
 
-Você precisa de:
+Você precisa de um Mac com macOS 14 ou mais novo e de um iPhone no mesmo Wi-Fi.
 
-- Mac com Apple Silicon e macOS 26 ou mais novo.
-- Ferramentas de linha de comando do Xcode (`xcode-select --install`).
-- iPhone com Safari, no mesmo Wi-Fi.
+1. **[Baixe o instalador](https://github.com/athossouza/baba-de-olho/releases/latest/download/Baba-de-Olho.dmg)** e abra o arquivo `Baba-de-Olho.dmg`.
+2. Arraste o **Babá de Olho** para a pasta **Aplicativos**.
+3. Abra o app. O Mac vai avisar que não conseguiu verificá-lo: feche o aviso **sem** mover o app para o Lixo.
+4. Vá em **Ajustes do Sistema › Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Confirme com a senha do Mac. No macOS 14, também dá para clicar no app com o botão direito e escolher **Abrir**.
+5. Permita **câmera** e **microfone** e, se o Mac pedir, **rede local** e **conexões de entrada**.
 
-Ainda não há um app pronto para baixar. Compile no seu Mac:
+Os passos 3 e 4 só são necessários na primeira abertura de cada versão.
+
+### Por que o Mac mostra esse aviso?
+
+Para o app abrir sem aviso, ele precisaria ser verificado pela Apple, o que exige uma conta paga de desenvolvedor. O Babá de Olho é gratuito e não tem essa verificação, então **a Apple não o analisou**. Baixe somente desta página. Se preferir, leia o código e compile você mesmo.
+
+O app foi testado em um Mac com Apple Silicon e macOS 27. Ele também é compilado para Macs com Intel e para o macOS 14 em diante, mas ainda não foi testado nesses aparelhos. Se der problema, [abra uma issue](https://github.com/athossouza/baba-de-olho/issues).
+
+### Compilar o código
+
+Requer as ferramentas de linha de comando do Xcode (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/athossouza/baba-de-olho.git
@@ -55,7 +69,7 @@ git clone https://github.com/athossouza/baba-de-olho.git
 ./baba-de-olho/construir.sh
 ```
 
-O `Babá de Olho.app` aparece ao lado da pasta `baba-de-olho`. Arraste-o para Aplicativos e, na primeira abertura, permita câmera e microfone.
+O `Babá de Olho.app` aparece ao lado da pasta `baba-de-olho`. Para gerar o instalador, use `empacotar.sh`.
 Cada nova compilação muda a assinatura local do app, então o macOS pode pedir as permissões de novo.
 
 ## Como usar
@@ -124,6 +138,7 @@ Usa imagem e som simulados, com "TESTE" escrito na tela, nas portas 8430 e 8431 
 | `pagina.html` | Página do iPhone, com o alarme |
 | `icone.swift` | Desenha o ícone do Mac e do iPhone |
 | `construir.sh` | Compila e assina o app localmente |
+| `empacotar.sh` | Cria o instalador `.dmg` |
 
 ## Licença
 

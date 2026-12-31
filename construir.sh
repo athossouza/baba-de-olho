@@ -5,7 +5,14 @@ cd "${0:A:h}"
 APP="../Babá de Olho.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 main.swift -o "$APP/Contents/MacOS/BabaDeOlho"
+# Universal: Apple Silicon e Intel.
+BIN=$(mktemp -d)
+swiftc -O -swift-version 5 -target arm64-apple-macosx14.0 main.swift -o "$BIN/arm64" &
+P=$!
+swiftc -O -swift-version 5 -target x86_64-apple-macosx14.0 main.swift -o "$BIN/x86_64"
+wait $P
+lipo -create "$BIN/arm64" "$BIN/x86_64" -output "$APP/Contents/MacOS/BabaDeOlho"
+rm -rf "$BIN"
 cp pagina.html "$APP/Contents/Resources/"
 TMP=$(mktemp -d)
 swift icone.swift "$TMP"
@@ -24,9 +31,9 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>CFBundleIdentifier</key><string>local.babadeolho</string>
 <key>CFBundleName</key><string>Babá de Olho</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3</string>
-<key>CFBundleVersion</key><string>4</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>CFBundleShortVersionString</key><string>1.4</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCameraUsageDescription</key><string>Para mostrar o bebê no seu iPhone, só pelo seu Wi-Fi.</string>
 <key>NSMicrophoneUsageDescription</key><string>Para você ouvir o bebê no seu iPhone, só pelo seu Wi-Fi.</string>
