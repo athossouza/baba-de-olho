@@ -414,6 +414,76 @@ final class Power {
     }
 }
 
+// MARK: - Silêncio
+
+/// Deixa o Mac mudo durante o monitoramento e depois devolve o som como estava.
+/// (O macOS não permite que um app ligue o Não Perturbe.) Não afeta o microfone. Usar só na thread principal.
+final class Silencer {
+    /// Saídas que este app silenciou: UID e volume anterior (-1 = usou o botão de mudo).
+    /// Fica salvo para devolver o som mesmo se o app for encerrado à força.
+    private let key = testMode ? "silenciados-teste" : "silenciados"
+    private var changed: [String: Double] {
+        get { UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    private func address(_ s: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: s, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+    private func read<T: BitwiseCopyable>(_ id: AudioObjectID, _ s: AudioObjectPropertySelector, _ zero: T,
+                         _ scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput) -> T? {
+        var a = address(s, scope), v = zero, n = UInt32(MemoryLayout<T>.size)
+        return AudioObjectGetPropertyData(id, &a, 0, nil, &n, &v) == noErr ? v : nil
+    }
+    private func write<T: BitwiseCopyable>(_ id: AudioObjectID, _ s: AudioObjectPropertySelector, _ value: T) -> Bool {
+        var a = address(s, kAudioDevicePropertyScopeOutput), v = value, can = DarwinBoolean(false)
+        guard AudioObjectIsPropertySettable(id, &a, &can) == noErr, can.boolValue else { return false }
+        return AudioObjectSetPropertyData(id, &a, 0, nil, UInt32(MemoryLayout<T>.size), &v) == noErr
+    }
+    private func uid(_ id: AudioObjectID) -> String? {
+        read(id, kAudioDevicePropertyDeviceUID, Unmanaged<CFString>?.none, kAudioObjectPropertyScopeGlobal)??.takeRetainedValue() as String?
+    }
+
+    /// Silencia a saída principal e a dos alertas. Chamado a cada segundo: cobre volume mexido e troca de saída.
+    func enforce() -> Bool {
+        let system = AudioObjectID(kAudioObjectSystemObject), global = kAudioObjectPropertyScopeGlobal
+        let ids = Set([kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDefaultSystemOutputDevice]
+            .compactMap { read(system, $0, AudioObjectID(0), global) }).subtracting([0])
+        return ids.map(silence).allSatisfy { $0 }
+    }
+
+    private func silence(_ id: AudioObjectID) -> Bool {
+        guard let uid = uid(id) else { return false }
+        if read(id, kAudioDevicePropertyMute, UInt32(0)) == 1 { return true }
+        if write(id, kAudioDevicePropertyMute, UInt32(1)) {
+            if changed[uid] == nil { changed[uid] = -1; log("som do Mac silenciado") }
+            return true
+        }
+        // Saída sem botão de mudo: zera o volume.
+        guard let volume = read(id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float32(0)) else { return false }
+        if volume == 0 { return true }
+        guard write(id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float32(0)) else { return false }
+        if changed[uid] == nil { changed[uid] = Double(volume); log("som do Mac silenciado") }
+        return true
+    }
+
+    func restore() {
+        guard !changed.isEmpty else { return }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var a = address(kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal), n = UInt32(0)
+        guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &n) == noErr else { return }
+        var ids = [AudioObjectID](repeating: 0, count: Int(n) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &a, 0, nil, &n, &ids) == noErr else { return }
+        for id in ids {
+            guard let u = uid(id), let before = changed[u] else { continue }
+            let ok = before < 0 ? write(id, kAudioDevicePropertyMute, UInt32(0))
+                                : write(id, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float32(before))
+            if ok { changed[u] = nil } // saída desconectada fica guardada para a próxima vez
+        }
+        log("som do Mac devolvido")
+    }
+}
+
 // MARK: - Estado e janela
 
 final class Model: ObservableObject {
@@ -428,6 +498,15 @@ final class Model: ObservableObject {
     @Published var session: AVCaptureSession?
     @Published var code: String
     var onCodeChange: (() -> Void)?
+    /// Preferência: deixar o Mac mudo enquanto monitora.
+    @Published var quiet = UserDefaults.standard.object(forKey: "silenciar") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(quiet, forKey: "silenciar")
+            if quiet { silenced = silencer.enforce() } else { silencer.restore(); silenced = false }
+        }
+    }
+    @Published var silenced = false
+    let silencer = Silencer()
     let power = Power()
     let capture = Capture()
     let server: Server
@@ -502,6 +581,7 @@ final class Model: ObservableObject {
     func start() {
         power.hold()
         awake = power.held
+        if quiet { silenced = silencer.enforce() } else { silencer.restore() }
         server.start()
         if testMode { capture.start() } else {
             AVCaptureDevice.requestAccess(for: .video) { v in
@@ -531,6 +611,7 @@ final class Model: ObservableObject {
         videoOK = capture.videoOK
         audioOK = capture.audioOK && capture.soundOK
         (plugged, battery) = Power.battery()
+        if quiet { silenced = silencer.enforce() }
         server.status(["video": videoOK, "audio": audioOK, "tomada": plugged, "bateria": battery, "teste": testMode])
     }
 }
@@ -627,6 +708,15 @@ struct Main: View {
                                 title: m.plugged ? "Na tomada" : "Na bateria", detail: m.plugged ? "\(m.battery)%" : "\(m.battery)%. Ligue na tomada")
                             Row(ok: m.awake, icon: "moon.zzz.fill", title: "Repouso", detail: m.awake ? "Bloqueado" : "Não foi bloqueado")
                         }
+                        GridRow {
+                            Row(ok: m.silenced, icon: m.silenced ? "speaker.slash.fill" : "speaker.wave.2.fill", title: "Som do Mac",
+                                detail: m.silenced ? "Silenciado, para não acordar o bebê"
+                                    : m.quiet ? "Não foi possível silenciar esta saída de som" : "Ligado: notificações podem acordar o bebê")
+                                .overlay(alignment: .trailing) {
+                                    Toggle("Silenciar o Mac", isOn: $m.quiet).toggleStyle(.switch).labelsHidden().padding(.trailing, 12)
+                                }
+                                .gridCellColumns(2)
+                        }
                     }.frame(width: 480)
                 }
                 VStack(spacing: 12) {
@@ -649,7 +739,7 @@ struct Main: View {
                         Button("Trocar…") { m.changeCode() }.controlSize(.small).help("Desconecta todos e invalida os links antigos")
                     }
                 }
-                .padding(16).frame(width: 260, height: 394)
+                .padding(16).frame(width: 260, height: 456)
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
             }
             Label("Deixe a tampa aberta: fechá-la desliga a câmera. Este app é um apoio e não substitui ir ver o bebê.", systemImage: "laptopcomputer")
@@ -745,6 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start()
     }
     func applicationDidBecomeActive(_ n: Notification) { handoff.becomeCurrent() }
+    func applicationWillTerminate(_ n: Notification) { model.silencer.restore() }
     // Fechar a janela não para o monitoramento.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -765,4 +856,9 @@ let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.regular)
+// Encerrado por comando: devolve o som antes de sair.
+signal(SIGTERM, SIG_IGN)
+let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+term.setEventHandler { delegate.model.silencer.restore(); exit(0) }
+term.resume()
 app.run()

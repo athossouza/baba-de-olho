@@ -33,6 +33,7 @@ Deixei o código aberto para outros pais e mães que passem pelo mesmo aperto. S
 - **Vídeo e som ao vivo:** 720p, a cerca de 10 quadros por segundo, com som contínuo.
 - **Alarme de queda:** se o sinal parar por cerca de 6 segundos, o iPhone mostra uma tela vermelha, toca uma sirene e tenta reconectar.
 - **Mac acordado:** impede o repouso automático do Mac e da tela enquanto o app está aberto.
+- **Mac em silêncio:** deixa o som do Mac mudo enquanto o app está aberto, para uma notificação não acordar o bebê, e devolve o som ao fechar.
 - **Recuperação automática:** se a câmera ou o microfone pararem, o app tenta religá-los.
 - **Aviso de bateria:** avisa quando o Mac sai da tomada e toca o alarme com 20% de bateria ou menos.
 - **Indicador de barulho:** com sensibilidade ajustável.
@@ -118,6 +119,9 @@ A página usa recursos comuns dos navegadores, mas só foi testada no iPhone.
 
 **Mais de uma pessoa pode assistir?**
 Sim, desde que tenha o link e esteja no mesmo Wi-Fi.
+
+**As notificações do Mac podem acordar o bebê?**
+O som, não: o app silencia o Mac enquanto está aberto, e você pode desligar isso na janela. Os avisos ainda podem aparecer na tela; para escondê-los, ligue o **Não Perturbe** na Central de Controle do Mac.
 
 **Posso bloquear a tela do iPhone?**
 Não é recomendado: com a tela bloqueada ou em outro app, o som e o alarme podem parar.
