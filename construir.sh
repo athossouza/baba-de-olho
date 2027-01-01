@@ -31,13 +31,13 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>CFBundleIdentifier</key><string>local.babadeolho</string>
 <key>CFBundleName</key><string>Babá de Olho</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.5</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>1.6</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSCameraUsageDescription</key><string>Para mostrar o bebê no seu iPhone, só pelo seu Wi-Fi.</string>
-<key>NSMicrophoneUsageDescription</key><string>Para você ouvir o bebê no seu iPhone, só pelo seu Wi-Fi.</string>
-<key>NSLocalNetworkUsageDescription</key><string>Para enviar imagem e som ao seu iPhone pelo Wi-Fi.</string>
+<key>NSCameraUsageDescription</key><string>Para mostrar o bebê no seu iPhone ou em outro Mac, só pelo seu Wi-Fi.</string>
+<key>NSMicrophoneUsageDescription</key><string>Para você ouvir o bebê no seu iPhone ou em outro Mac, só pelo seu Wi-Fi.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Para enviar imagem e som ao seu iPhone ou a outro Mac pelo Wi-Fi.</string>
 </dict></plist>
 EOF
 codesign --force --sign - "$APP"

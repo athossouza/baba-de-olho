@@ -23,7 +23,8 @@
           background: #151c24; color: inherit; margin: 6px 0 14px; text-transform: uppercase; }
   #quadro { position: relative; background: #000; border: 4px solid transparent; }
   #quadro.barulho { border-color: #f2b632; }
-  #img { display: block; width: 100%; max-height: 72dvh; object-fit: contain; min-height: 200px; }
+  #fluxo { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #img { position: relative; background: #000; display: block; width: 100%; max-height: 72dvh; object-fit: contain; min-height: 200px; }
   #painel { max-width: 640px; margin: auto; padding: 14px 16px; display: grid; gap: 12px; }
   #nivel { height: 10px; border-radius: 5px; background: #2c394d; overflow: hidden; }
   #nivel div { height: 100%; width: 0; background: #60e5cc; }
@@ -31,7 +32,7 @@
   input { accent-color: #60e5cc; }
   input[type=range] { width: 100%; min-height: 28px; margin: 0; }
   button, input { cursor: pointer; }
-  #cabecalho, #sinais, .opcao { display: flex; align-items: center; gap: 12px; }
+  #cabecalho, #sinais { display: flex; align-items: center; gap: 12px; }
   #cabecalho { padding: 10px 16px; border-bottom: 1px solid #303b4b; }
   #cabecalho img { border-radius: 9px; }
   #vivo { margin-left: auto; padding: 5px 12px; border-radius: 20px; font-size: 14px; background: #273545; }
@@ -41,12 +42,6 @@
   #painel h2 { font-size: 17px; margin: 0; }
   #painel label { grid-template-columns: 1fr auto; }
   #painel input[type=range] { grid-column: 1 / -1; }
-  #painel .opcao { display: flex; justify-content: space-between; color: inherit; padding: 10px 0; }
-  #tela { appearance: none; width: 40px; height: 24px; padding: 3px; border-radius: 20px; background: #657287; margin: 0; }
-  #tela::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; }
-  #tela:checked { background: #60e5cc; }
-  #tela:checked::before { transform: translateX(16px); background: #11282d; }
-  #tela:disabled { opacity: .5; }
   #estadoTela { margin: 0; font-size: 13px; color: #b6c6d6; }
   #parar { color: #ffb5ad; background: #412e39; }
   @media (min-width: 860px) and (min-height: 540px) {
@@ -59,6 +54,11 @@
     #painel { align-content: start; margin: 0; overflow-y: auto; background: #192331; padding: 20px; }
     .linha { flex-direction: column; }
   }
+  .cheia #cabecalho, .cheia #sinais, .cheia #painel > :not(#avisos) { display: none; }
+  .cheia #monitor, .cheia #camera { display: block; padding: 0; }
+  .cheia #quadro { border-radius: 0; height: 100dvh; }
+  .cheia #img { height: 100%; max-height: none; }
+  .cheia #painel { position: fixed; left: 0; right: 0; bottom: 0; background: none; }
   .linha { display: flex; gap: 10px; } .linha button { flex: 1; }
   .aviso { background: #4a3608; color: #ffe2a0; border-radius: 12px; padding: 10px 14px; }
   #alarme { position: fixed; inset: 0; z-index: 9; background: #b3121d; color: #fff; display: grid; place-content: center;
@@ -75,10 +75,15 @@
   <div id="pedeCodigo"><label for="codigo">Código que aparece no Mac</label>
     <input type="text" id="codigo" autocomplete="off" autocapitalize="characters" maxlength="10"></div>
   <button class="ok" id="comecar">Começar a monitorar</button>
-  <p>Para o alarme funcionar a noite toda, no iPhone:</p>
-  <ol>
+  <p>Para o alarme funcionar a noite toda, <span id="ondeAssiste">no iPhone</span>:</p>
+  <ol id="passosMac" hidden>
+    <li>Deixe este Mac na tomada e com a <b>tampa aberta</b>. Fechada, o som e o alarme param.</li>
+    <li>Deixe o volume alto e confira se o som não está indo para um fone.</li>
+    <li>Mantenha <b>esta aba aberta</b>. Você pode usar outros apps.</li>
+  </ol>
+  <ol id="passosMovel">
     <li>Ajustes › Tela e Brilho › Bloqueio Automático › <b>Nunca</b>.</li>
-    <li>Deixe o iPhone na tomada e o volume alto.</li>
+    <li>Deixe o aparelho na tomada e o volume alto.</li>
     <li>Mantenha <b>esta página aberta</b>. Com a tela bloqueada ou em outro app, o som e o alarme podem parar.</li>
   </ol>
 </section>
@@ -89,7 +94,7 @@
     <span id="vivo" role="status">Conectando…</span>
   </header>
   <div id="camera">
-    <div id="quadro"><img id="img" alt="Imagem ao vivo da câmera do Mac"></div>
+    <div id="quadro"><video id="fluxo" playsinline aria-hidden="true" tabindex="-1"></video><img id="img" alt="Imagem ao vivo da câmera do Mac"></div>
     <div id="sinais"><span id="video">Imagem</span><span id="audio">Áudio</span><span id="servidor">Servidor</span></div>
   </div>
   <div id="painel">
@@ -99,10 +104,8 @@
     <label for="volume">Volume do bebê<span id="valorVolume">3</span><input type="range" id="volume" min="0" max="8" step="0.5" value="3"></label>
     <label for="sens">Sensibilidade do aviso de barulho<span id="valorSens">5 / 10</span><input type="range" id="sens" min="1" max="10" step="1" value="5"></label>
     <div class="linha"><button id="mudo" aria-pressed="false">Silenciar bebê</button><button id="testar">Testar alarme</button></div>
-    <div>
-      <label class="opcao">Manter tela acesa<input type="checkbox" role="switch" id="tela" checked aria-describedby="estadoTela"></label>
-      <p id="estadoTela" role="status"></p>
-    </div>
+    <div class="linha"><button id="cheia">Tela cheia</button><button id="flutuar">Janela flutuante</button></div>
+    <p id="estadoTela"></p>
     <button id="parar">Parar de monitorar</button>
   </div>
 </main>
@@ -113,12 +116,19 @@
 const $ = id => document.getElementById(id);
 const LIMITE = 6000;               // ms sem imagem, som ou estado até o alarme tocar
 let ctx, ganho, ws, ativo = false, aceito = false, mudo = false, proximo = 0, alarmeAte = 0, avisoSaida = '';
-let tImg = 0, tSom = 0, tEstado = 0, tBarulho = 0, tBipe = 0, estado = {}, urlAntiga, timers = [];
+let tImg = 0, tSom = 0, tEstado = 0, tBarulho = 0, tBipe = 0, estado = {}, urlAntiga, pararRelogio = () => {};
+
+// O iPad se apresenta como Mac, mas tem tela de toque.
+const noMac = /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
+const movel = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !noMac;
+const aparelho = noMac ? 'Mac' : !movel ? 'aparelho' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
 
 const guarda = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
                  del: k => { try { localStorage.removeItem(k); } catch {} } };
 const doLink = location.hash.slice(1).toUpperCase();
+$('ondeAssiste').textContent = 'neste ' + aparelho;
+$('passosMac').hidden = !noMac; $('passosMovel').hidden = noMac;
 $('codigo').value = doLink || guarda.get('codigo') || '';
 if ($('codigo').value.length === 10) $('pedeCodigo').hidden = true; // link ou já pareado: basta um toque
 
@@ -167,7 +177,7 @@ function recusado(erro) {
 function imagem(buf) {
   const u = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
   const img = $('img');
-  img.onload = () => { tImg = Date.now(); if (urlAntiga) URL.revokeObjectURL(urlAntiga); urlAntiga = u; };
+  img.onload = () => { tImg = Date.now(); if (fluxo && $('alarme').hidden) desenho.drawImage(img, 0, 0, tela.width, tela.height); if (urlAntiga) URL.revokeObjectURL(urlAntiga); urlAntiga = u; };
   img.src = u;
 }
 
@@ -188,7 +198,7 @@ function som(buf) {
   const n = ctx.createBufferSource(); n.buffer = b; n.connect(ganho); n.start(proximo); proximo += b.duration;
 }
 
-let inicio = 0;
+let inicio = 0, tVigia = 0;
 function problema() {
   const t = Date.now();
   if (estado.dormindo) return ['O Mac entrou em repouso', 'Vá até o bebê e acorde o Mac.'];
@@ -201,9 +211,12 @@ function problema() {
 
 function vigiar() {
   if (!ativo) return;
-  const t = Date.now(), p = t < alarmeAte ? ['Teste do alarme', 'Se você ouviu a sirene, está tudo certo.'] : problema();
+  const t = Date.now();
+  if (noMac && tVigia && t - tVigia > 10000) avisoSaida = `Este Mac ficou ${Math.round((t - tVigia) / 1000)} s parado. Nesse tempo o alarme não funcionou.`;
+  tVigia = t;
+  const p = t < alarmeAte ? ['Teste do alarme', 'Se você ouviu a sirene, está tudo certo.'] : problema();
   $('alarme').hidden = !p;
-  if (p) { $('motivo').textContent = p[0]; $('detalhe').textContent = p[1]; sirene(); }
+  if (p) { $('motivo').textContent = p[0]; $('detalhe').textContent = p[1]; alarmeNaJanela(p[0]); sirene(); }
   const sinais = {
     video: tImg > 0 && t - tImg <= LIMITE && estado.video !== false,
     audio: tSom > 0 && t - tSom <= LIMITE && estado.audio && ctx.state === 'running',
@@ -216,50 +229,74 @@ function vigiar() {
   const vivo = !p && Object.values(sinais).every(Boolean);
   $('vivo').classList.toggle('ok', vivo);
   $('vivo').textContent = p ? 'Alerta' : !vivo ? 'Conectando…' : estado.teste ? 'TESTE' : 'Ao vivo';
+  document.title = p ? '⚠️ ' + p[0] : vivo ? 'Ao vivo · Babá de Olho' : 'Babá de Olho';
+  if (fluxo && video.paused) manterTela();
+  $('estadoTela').textContent = textoTela();
   $('quadro').classList.toggle('barulho', t - tBarulho < 1500);
   const a = [];
-  if (ctx.state !== 'running') { a.push('O som do iPhone está parado. Toque na tela para religar.'); ctx.resume().catch(() => {}); }
+  if (ctx.state !== 'running') { a.push(`O som deste ${aparelho} está parado. ${noMac ? 'Clique na página' : 'Toque na tela'} para religar.`); ctx.resume().catch(() => {}); }
   if (estado.tomada === false) a.push(`O Mac está na bateria (${estado.bateria}%). Ligue na tomada.`);
   if (avisoSaida) a.push(avisoSaida);
   $('avisos').replaceChildren(...a.map(x => Object.assign(document.createElement('p'), { className: 'aviso', textContent: x, style: 'margin:0 0 8px' })));
 }
 
-let bloqueio, solicitando = false;
-if (!navigator.wakeLock) {
-  $('tela').checked = false;
-  $('tela').disabled = true;
-  $('estadoTela').textContent = 'Indisponível neste navegador ou conexão. Confira o repouso do aparelho.';
-}
-function desejaTela() { return ativo && !document.hidden && $('tela').checked; }
-async function manterTela() {
-  if (!navigator.wakeLock) return;
-  if (!desejaTela()) {
-    const anterior = bloqueio;
-    bloqueio = null;
-    $('estadoTela').textContent = 'Tempo normal do aparelho.';
-    await anterior?.release().catch(() => {});
-    return;
+// Num Mac, um vídeo com som mantém a tela acesa mesmo sem https. Ele é feito com a própria imagem do bebê,
+// com som vazio (o som de verdade sai por `som`), fica atrás da imagem e também serve para a janela flutuante.
+const video = $('fluxo'), tela = document.createElement('canvas');
+tela.width = 1280; tela.height = 720;
+const desenho = tela.getContext('2d');
+let fluxo;
+function manterTela() {
+  if (!noMac || !tela.captureStream) return;
+  if (!fluxo) {
+    desenho.fillRect(0, 0, tela.width, tela.height);
+    fluxo = tela.captureStream();
+    fluxo.addTrack(ctx.createMediaStreamDestination().stream.getAudioTracks()[0]);
   }
-  if (bloqueio || solicitando) return;
-  solicitando = true;
-  $('estadoTela').textContent = 'Solicitando…';
-  try {
-    const pedido = await navigator.wakeLock.request('screen');
-    if (!desejaTela()) { await pedido.release(); return; }
-    bloqueio = pedido;
-    $('estadoTela').textContent = 'Ativa enquanto a página estiver visível.';
-    pedido.addEventListener('release', () => {
-      if (bloqueio !== pedido) return;
-      bloqueio = null;
-      $('tela').checked = false;
-      $('estadoTela').textContent = 'O sistema liberou a tela. Ative novamente se necessário.';
-    });
-  } catch {
-    $('tela').checked = false;
-    $('estadoTela').textContent = 'Não foi possível manter a tela acesa.';
-  } finally { solicitando = false; }
+  if (video.srcObject !== fluxo) video.srcObject = fluxo;
+  video.play().catch(() => {});
 }
-$('tela').onchange = manterTela;
+function alarmeNaJanela(texto) {
+  if (!fluxo) return;
+  desenho.fillStyle = '#b3121d'; desenho.fillRect(0, 0, tela.width, tela.height);
+  desenho.fillStyle = '#fff'; desenho.textAlign = 'center'; desenho.font = '700 84px -apple-system, system-ui, sans-serif';
+  desenho.fillText(texto, tela.width / 2, tela.height / 2, tela.width - 80);
+}
+function textoTela() {
+  if (!noMac) return movel ? 'Para a tela não apagar: Ajustes › Tela e Brilho › Bloqueio Automático › Nunca.'
+                           : 'Confira nos ajustes do aparelho se a tela não vai apagar sozinha.';
+  return fluxo && !video.paused ? 'A tela deste Mac fica acesa enquanto esta aba estiver à vista. Não feche a tampa.'
+    : 'Este navegador não mantém a tela acesa. Em Ajustes do Sistema › Tela Bloqueada, escolha Nunca para desligar a tela.';
+}
+
+// Tela cheia: a página inteira, para o alarme continuar aparecendo por cima.
+const raiz = document.documentElement;
+const emTelaCheia = () => document.fullscreenElement || document.webkitFullscreenElement;
+const sairTelaCheia = () => { if (emTelaCheia()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); };
+$('cheia').hidden = !(raiz.requestFullscreen || raiz.webkitRequestFullscreen);
+$('cheia').onclick = () => (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz);
+$('quadro').ondblclick = () => emTelaCheia() ? sairTelaCheia() : $('cheia').hidden || $('cheia').click();
+for (const e of ['fullscreenchange', 'webkitfullscreenchange'])
+  document.addEventListener(e, () => document.body.classList.toggle('cheia', !!emTelaCheia()));
+
+// Janela flutuante: o bebê por cima dos outros apps do Mac.
+$('flutuar').hidden = !(noMac && tela.captureStream && document.pictureInPictureEnabled);
+$('flutuar').onclick = async () => {
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await video.requestPictureInPicture();
+  } catch { avisoSaida = 'Este navegador não abriu a janela flutuante.'; vigiar(); }
+};
+video.addEventListener('enterpictureinpicture', () => { $('flutuar').textContent = 'Fechar janela flutuante'; });
+video.addEventListener('leavepictureinpicture', () => { $('flutuar').textContent = 'Janela flutuante'; if (ativo) manterTela(); });
+
+// O navegador atrasa os relógios de abas em segundo plano, mas não os de um Worker.
+function relogio(f) {
+  try {
+    const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type: 'text/javascript' }));
+    const w = new Worker(u); w.onmessage = f; return () => { w.terminate(); URL.revokeObjectURL(u); };
+  } catch { const i = setInterval(f, 1000); return () => clearInterval(i); }
+}
 
 $('comecar').onclick = () => {
   if ($('codigo').value.trim().length !== 10) { $('erro').hidden = false; $('erro').textContent = 'Digite os 10 caracteres do código.'; $('pedeCodigo').hidden = false; return; }
@@ -270,17 +307,19 @@ $('comecar').onclick = () => {
   ganho = ctx.createGain(); ganho.gain.value = mudo ? 0 : +$('volume').value;
   const lim = ctx.createDynamicsCompressor(); ganho.connect(lim).connect(ctx.destination);
   estado = { video: true, audio: true, tomada: true, bateria: 100 };
-  inicio = Date.now(); tImg = tSom = tEstado = 0; proximo = 0; avisoSaida = ''; aceito = false; ativo = true;
+  inicio = Date.now(); tImg = tSom = tEstado = 0; proximo = 0; tVigia = 0; avisoSaida = ''; aceito = false; ativo = true;
   $('erro').hidden = true; $('inicio').hidden = true; $('monitor').hidden = false;
   manterTela(); conectar(); vigiar();
-  timers = [setInterval(vigiar, 1000), setInterval(() => { if (ws?.readyState === 1) ws.send('oi'); }, 2000)];
+  pararRelogio = relogio(() => { vigiar(); if (ws?.readyState === 1) ws.send('oi'); });
 };
 function parar(msg) {
-  ativo = false; manterTela(); alarmeAte = 0; timers.forEach(clearInterval); ws?.close();
+  ativo = false; alarmeAte = 0; pararRelogio(); ws?.close(); sairTelaCheia(); document.title = 'Babá de Olho';
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  video.pause(); video.srcObject = null; // libera o repouso
   $('alarme').hidden = true; $('monitor').hidden = true; $('inicio').hidden = false;
   $('erro').hidden = !msg; $('erro').textContent = msg || '';
 }
-$('parar').onclick = $('sair').onclick = () => parar();
+$('parar').onclick = $('sair').onclick = () => { parar(); ctx.suspend(); }; // com o som ativo, o aparelho não repousa
 $('testar').onclick = () => { alarmeAte = Date.now() + 3000; vigiar(); };
 $('mudo').onclick = () => { mudo = !mudo; ganho.gain.value = mudo ? 0 : +$('volume').value;
   $('mudo').textContent = mudo ? 'Ouvir bebê' : 'Silenciar bebê'; $('mudo').setAttribute('aria-pressed', mudo); };
@@ -293,11 +332,11 @@ document.addEventListener('click', () => { if (ativo && ctx.state !== 'running')
 
 let saiu = 0;
 document.addEventListener('visibilitychange', () => {
-  if (!ativo) return;
-  if (document.hidden) { saiu = Date.now(); manterTela(); return; }
+  if (!ativo || noMac) return; // no Mac, a aba continua funcionando em segundo plano
+  if (document.hidden) { saiu = Date.now(); return; }
   const s = Math.round((Date.now() - saiu) / 1000);
   if (s > 5) avisoSaida = `Esta página ficou ${s} s em segundo plano. Nesse tempo o alarme pode não ter funcionado.`;
-  manterTela(); ctx.resume();
+  ctx.resume();
 });
 </script>
 </body>
