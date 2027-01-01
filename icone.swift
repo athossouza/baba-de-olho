@@ -45,25 +45,35 @@ struct Desenho: View {
     }
 }
 
-@MainActor func png(_ v: some View, _ px: Int, _ base: CGFloat, _ url: URL) throws {
+@MainActor func png(_ v: some View, _ px: Int, _ base: CGFloat) -> Data {
     let r = ImageRenderer(content: v)
     r.scale = CGFloat(px) / base
-    try NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!.write(to: url)
+    return NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!
+}
+
+// Cada bloco ICNS contém um identificador de quatro bytes, o tamanho total
+// em big-endian e os dados. O bloco externo contém todas as resoluções.
+func bloco(_ tipo: String, _ dados: Data) -> Data {
+    var tamanho = UInt32(8 + dados.count).bigEndian
+    return Data(tipo.utf8) + withUnsafeBytes(of: &tamanho) { Data($0) } + dados
 }
 
 try MainActor.assumeIsolated {
     let dir = URL(fileURLWithPath: CommandLine.arguments[1])
-    let set = dir.appendingPathComponent("Icone.iconset")
-    try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let forma = RoundedRectangle(cornerRadius: 185, style: .continuous)
     let mac = Desenho().clipShape(forma)
         .overlay(forma.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)],
                                                    startPoint: .top, endPoint: .bottom), lineWidth: 5))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 10).frame(width: 1024, height: 1024)
-    for s in [16, 32, 128, 256, 512] {
-        try png(mac, s, 1024, set.appendingPathComponent("icon_\(s)x\(s).png"))
-        try png(mac, s * 2, 1024, set.appendingPathComponent("icon_\(s)x\(s)@2x.png"))
+    let tamanhos = [(16, "icp4", "ic11"), (32, "icp5", "ic12"), (128, "ic07", "ic13"),
+                    (256, "ic08", "ic14"), (512, "ic09", "ic10")]
+    var imagens = Data()
+    for (pontos, normal, retina) in tamanhos {
+        imagens.append(bloco(normal, png(mac, pontos, 1024)))
+        imagens.append(bloco(retina, png(mac, pontos * 2, 1024)))
     }
-    try png(mac, 256, 1024, dir.appendingPathComponent("icone.png"))
-    try png(Desenho(), 180, 824, dir.appendingPathComponent("iphone.png")) // o iOS arredonda os cantos
+    try bloco("icns", imagens).write(to: dir.appendingPathComponent("Icone.icns"))
+    try png(mac, 256, 1024).write(to: dir.appendingPathComponent("icone.png"))
+    try png(Desenho(), 180, 824).write(to: dir.appendingPathComponent("iphone.png")) // o iOS arredonda os cantos
 }

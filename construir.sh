@@ -16,7 +16,7 @@ rm -rf "$BIN"
 cp pagina.html "$APP/Contents/Resources/"
 TMP=$(mktemp -d)
 swift icone.swift "$TMP"
-iconutil -c icns "$TMP/Icone.iconset" -o "$APP/Contents/Resources/Icone.icns"
+cp "$TMP/Icone.icns" "$APP/Contents/Resources/"
 cp "$TMP/iphone.png" "$APP/Contents/Resources/"
 rm -rf "$TMP"
 cat > "$APP/Contents/Info.plist" <<'EOF'
