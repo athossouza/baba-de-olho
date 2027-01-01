@@ -1,4 +1,4 @@
-// Babá de Olho — monitor de bebê local (Mac com o bebê, iPhone com você).
+// Babá de Olho — monitor de bebê local (Mac com o bebê, iPhone, iPad ou outro Mac com você).
 // Vídeo (JPEG) e áudio (PCM 16 kHz) vão direto pelo Wi-Fi via WebSocket. Nada sai da rede local.
 import AppKit
 import AVFoundation
@@ -69,7 +69,7 @@ final class Server {
 
     func start() { queue.async { self.startHTTP(); self.startWS() } }
 
-    /// Troca o código e desconecta todos; cada iPhone avisa que parou de monitorar.
+    /// Troca o código e desconecta todos; cada aparelho avisa que parou de monitorar.
     func change(code new: String) {
         queue.async {
             self.code = new
@@ -111,7 +111,7 @@ final class Server {
         }
     }
 
-    // Página do iPhone
+    // Página de quem assiste
     private func startHTTP() {
         http = listen(.tcp, httpPort, retry: { [weak self] in self?.startHTTP() }) { [weak self] c in
             guard let self else { return }
@@ -182,7 +182,7 @@ final class Server {
                 if String(decoding: d, as: UTF8.self) == self.code {
                     cl.authed = true
                     self.notify()
-                    log("iPhone conectado")
+                    log("aparelho conectado")
                 } else {
                     self.send(cl, Data(#"{"erro":"codigo"}"#.utf8), .text) { _ in
                         self.queue.asyncAfter(deadline: .now() + 0.5) { self.drop(cl) }
@@ -197,7 +197,7 @@ final class Server {
     private func drop(_ cl: Client) {
         guard clients.removeValue(forKey: ObjectIdentifier(cl)) != nil else { return }
         cl.conn.cancel()
-        if cl.authed { log("iPhone desconectado"); notify() }
+        if cl.authed { log("aparelho desconectado"); notify() }
     }
 
     private func notify() { onClients?(clients.values.filter(\.authed).count) }
@@ -566,7 +566,7 @@ final class Model: ObservableObject {
         onCodeChange?()
     }
 
-    /// Abre a janela do AirDrop; no iPhone, o link abre no Safari.
+    /// Abre a janela do AirDrop; no outro aparelho, o link abre no navegador.
     func sendToPhone() {
         guard let u = URL(string: url), let s = NSSharingService(named: .sendViaAirDrop), s.canPerform(withItems: [u]) else {
             let a = NSAlert()
@@ -596,7 +596,7 @@ final class Model: ObservableObject {
         }
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
-            self.server.status(["dormindo": true]) // o iPhone alarma na hora
+            self.server.status(["dormindo": true]) // quem assiste ouve o alarme na hora
         }
         nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             if self.capture.started { self.capture.start() }
@@ -667,7 +667,7 @@ struct Main: View {
         if let p = m.problem { return (false, p) }
         if !m.videoOK { return (false, "Câmera sem imagem") }
         if !m.audioOK { return (false, "Microfone sem som") }
-        if m.clients == 0 { return (false, "Pronto. Conecte o iPhone") }
+        if m.clients == 0 { return (false, "Pronto. Conecte o iPhone ou outro Mac") }
         if !m.plugged { return (false, "Monitorando na bateria") }
         return (true, "Monitorando")
     }
@@ -720,16 +720,16 @@ struct Main: View {
                     }.frame(width: 480)
                 }
                 VStack(spacing: 12) {
-                    Text(m.clients == 0 ? "Conectar o iPhone" : m.clients == 1 ? "1 aparelho assistindo" : "\(m.clients) aparelhos assistindo")
+                    Text(m.clients == 0 ? "Conectar iPhone, iPad ou Mac" : m.clients == 1 ? "1 aparelho assistindo" : "\(m.clients) aparelhos assistindo")
                         .font(.headline)
                     Image(nsImage: qr).interpolation(.none).resizable().frame(width: 190, height: 190)
                         .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 14))
-                        .accessibilityLabel("QR code para abrir no iPhone")
-                    Text("Aponte a câmera do iPhone ou envie o link por AirDrop. Use o mesmo Wi-Fi nos dois.")
+                        .accessibilityLabel("QR code para abrir em outro aparelho")
+                    Text("No iPhone, aponte a câmera. Em outro Mac, envie por AirDrop. Use o mesmo Wi-Fi nos dois.")
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        Button("Enviar para o iPhone", systemImage: "iphone.gen3.radiowaves.left.and.right") { m.sendToPhone() }
+                        Button("Enviar por AirDrop", systemImage: "dot.radiowaves.left.and.right") { m.sendToPhone() }
                             .buttonStyle(.borderedProminent)
                         Button("Copiar link", systemImage: "doc.on.doc") { m.copyLink() }
                             .labelStyle(.iconOnly).help("Copiar link")
@@ -756,7 +756,7 @@ struct Main: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var window: NSWindow!
-    /// Handoff: com o app em uso, o iPhone da mesma Conta Apple sugere abrir a página no Safari.
+    /// Handoff: com o app em uso, iPhone, iPad ou Mac da mesma Conta Apple sugere abrir a página.
     private let handoff = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
 
     private func buildMenu() {
@@ -781,7 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Mostrar Tudo", #selector(NSApplication.unhideAllApplications(_:))), .separator(),
             item("Encerrar Babá de Olho", #selector(NSApplication.terminate(_:)), "q")])
         _ = menu("Monitor", [
-            item("Enviar para o iPhone…", #selector(sendToPhone), "e", self),
+            item("Enviar por AirDrop…", #selector(sendToPhone), "e", self),
             item("Copiar Link", #selector(copyLink), "l", self), .separator(),
             item("Trocar Código…", #selector(changeCode), "", self)])
         _ = menu("Editar", [item("Copiar", #selector(NSText.copy(_:)), "c"), item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a")])
@@ -793,7 +793,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func about() {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(
-            string: "Imagem e som do bebê no seu iPhone, só pelo Wi-Fi de casa.",
+            string: "Imagem e som do bebê no seu iPhone, iPad ou outro Mac, só pelo Wi-Fi de casa.",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
     }
     @objc func sendToPhone() { model.sendToPhone() }
@@ -845,7 +845,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard model.clients > 0 else { return .terminateNow }
         let a = NSAlert()
         a.messageText = "Parar de monitorar o bebê?"
-        a.informativeText = "Há um iPhone assistindo. O alarme dele vai tocar."
+        a.informativeText = "Há alguém assistindo. O alarme vai tocar no aparelho."
         a.addButton(withTitle: "Continuar monitorando")
         a.addButton(withTitle: "Parar")
         return a.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
