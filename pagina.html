@@ -12,10 +12,10 @@
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: #0b0f14; color: #e8edf2; font: 17px/1.45 -apple-system, system-ui, sans-serif;
+  body { margin: 0; background: #101722; color: #e8edf2; font: 17px/1.45 -apple-system, system-ui, sans-serif;
          min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 13px 16px; background: #26313d; color: inherit; }
-  button.ok { background: #2f7dd1; color: #fff; width: 100%; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 13px 16px; background: #2c394d; color: inherit; }
+  button.ok { background: #60e5cc; color: #11282d; width: 100%; }
   #inicio { max-width: 480px; margin: auto; padding: 24px 20px; }
   h1 { font-size: 26px; margin: 0 0 12px; }
   li { margin-bottom: 8px; }
@@ -24,12 +24,41 @@
   #quadro { position: relative; background: #000; border: 4px solid transparent; }
   #quadro.barulho { border-color: #f2b632; }
   #img { display: block; width: 100%; max-height: 72dvh; object-fit: contain; min-height: 200px; }
-  #vivo { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 8px; background: #000a; font-size: 14px; font-weight: 600; }
   #painel { max-width: 640px; margin: auto; padding: 14px 16px; display: grid; gap: 12px; }
-  #nivel { height: 10px; border-radius: 5px; background: #26313d; overflow: hidden; }
-  #nivel div { height: 100%; width: 0; background: #48c78e; }
+  #nivel { height: 10px; border-radius: 5px; background: #2c394d; overflow: hidden; }
+  #nivel div { height: 100%; width: 0; background: #60e5cc; }
   label { display: grid; gap: 4px; font-size: 15px; color: #a9b6c3; }
-  input[type=range] { width: 100%; }
+  input { accent-color: #60e5cc; }
+  input[type=range] { width: 100%; min-height: 28px; margin: 0; }
+  button, input { cursor: pointer; }
+  #cabecalho, #sinais, .opcao { display: flex; align-items: center; gap: 12px; }
+  #cabecalho { padding: 10px 16px; border-bottom: 1px solid #303b4b; }
+  #cabecalho img { border-radius: 9px; }
+  #vivo { margin-left: auto; padding: 5px 12px; border-radius: 20px; font-size: 14px; background: #273545; }
+  #sinais { justify-content: space-around; padding: 10px; font-size: 13px; color: #a7b6c8; }
+  #sinais .ok, #vivo.ok, #valorVolume, #valorSens { color: #60e5cc; }
+  #sinais .ok::before { content: '✓ '; }
+  #painel h2 { font-size: 17px; margin: 0; }
+  #painel label { grid-template-columns: 1fr auto; }
+  #painel input[type=range] { grid-column: 1 / -1; }
+  #painel .opcao { display: flex; justify-content: space-between; color: inherit; padding: 10px 0; }
+  #tela { appearance: none; width: 40px; height: 24px; padding: 3px; border-radius: 20px; background: #657287; margin: 0; }
+  #tela::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; }
+  #tela:checked { background: #60e5cc; }
+  #tela:checked::before { transform: translateX(16px); background: #11282d; }
+  #tela:disabled { opacity: .5; }
+  #estadoTela { margin: 0; font-size: 13px; color: #b6c6d6; }
+  #parar { color: #ffb5ad; background: #412e39; }
+  @media (min-width: 860px) and (min-height: 540px) {
+    #monitor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr);
+               height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+    #cabecalho { grid-column: 1 / -1; }
+    #camera { display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 16px 16px 0; }
+    #quadro { border-radius: 16px; overflow: hidden; }
+    #img { height: 100%; min-height: 0; max-height: none; }
+    #painel { align-content: start; margin: 0; overflow-y: auto; background: #192331; padding: 20px; }
+    .linha { flex-direction: column; }
+  }
   .linha { display: flex; gap: 10px; } .linha button { flex: 1; }
   .aviso { background: #4a3608; color: #ffe2a0; border-radius: 12px; padding: 10px 14px; }
   #alarme { position: fixed; inset: 0; z-index: 9; background: #b3121d; color: #fff; display: grid; place-content: center;
@@ -55,13 +84,25 @@
 </section>
 
 <main id="monitor" hidden>
-  <div id="quadro"><img id="img" alt="Imagem ao vivo da câmera do Mac"><div id="vivo">Conectando…</div></div>
+  <header id="cabecalho">
+    <img src="/icone.png" width="36" height="36" alt=""><strong>Babá de Olho</strong>
+    <span id="vivo" role="status">Conectando…</span>
+  </header>
+  <div id="camera">
+    <div id="quadro"><img id="img" alt="Imagem ao vivo da câmera do Mac"></div>
+    <div id="sinais"><span id="video">Imagem</span><span id="audio">Áudio</span><span id="servidor">Servidor</span></div>
+  </div>
   <div id="painel">
     <div id="avisos" aria-live="polite"></div>
     <div id="nivel"><div></div></div>
-    <label>Volume do bebê<input type="range" id="volume" min="0" max="8" step="0.5" value="3"></label>
-    <label>Sensibilidade do aviso de barulho<input type="range" id="sens" min="1" max="10" step="1" value="5"></label>
+    <h2>Som do bebê</h2>
+    <label for="volume">Volume do bebê<span id="valorVolume">3</span><input type="range" id="volume" min="0" max="8" step="0.5" value="3"></label>
+    <label for="sens">Sensibilidade do aviso de barulho<span id="valorSens">5 / 10</span><input type="range" id="sens" min="1" max="10" step="1" value="5"></label>
     <div class="linha"><button id="mudo" aria-pressed="false">Silenciar bebê</button><button id="testar">Testar alarme</button></div>
+    <div>
+      <label class="opcao">Manter tela acesa<input type="checkbox" role="switch" id="tela" checked aria-describedby="estadoTela"></label>
+      <p id="estadoTela" role="status"></p>
+    </div>
     <button id="parar">Parar de monitorar</button>
   </div>
 </main>
@@ -147,12 +188,13 @@ function som(buf) {
   const n = ctx.createBufferSource(); n.buffer = b; n.connect(ganho); n.start(proximo); proximo += b.duration;
 }
 
+let inicio = 0;
 function problema() {
   const t = Date.now();
   if (estado.dormindo) return ['O Mac entrou em repouso', 'Vá até o bebê e acorde o Mac.'];
-  if (t - tEstado > LIMITE) return ['Sem conexão com o Mac', 'Vá ver o bebê. Tentando reconectar…'];
-  if (t - tImg > LIMITE || estado.video === false && t - tImg > 3000) return ['A câmera parou', 'Vá ver o bebê. O Mac está tentando religar a câmera…'];
-  if (t - tSom > LIMITE || !estado.audio) return ['O microfone parou', 'A imagem pode continuar, mas sem som.'];
+  if (t - (tEstado || inicio) > LIMITE) return ['Sem conexão com o Mac', 'Vá ver o bebê. Tentando reconectar…'];
+  if (t - (tImg || inicio) > LIMITE || estado.video === false && t - (tImg || inicio) > 3000) return ['A câmera parou', 'Vá ver o bebê. O Mac está tentando religar a câmera…'];
+  if (t - (tSom || inicio) > LIMITE || !estado.audio) return ['O microfone parou', 'A imagem pode continuar, mas sem som.'];
   if (!estado.tomada && estado.bateria <= 20) return ['Bateria do Mac em ' + estado.bateria + '%', 'Ligue o Mac na tomada agora.'];
   return null;
 }
@@ -162,7 +204,18 @@ function vigiar() {
   const t = Date.now(), p = t < alarmeAte ? ['Teste do alarme', 'Se você ouviu a sirene, está tudo certo.'] : problema();
   $('alarme').hidden = !p;
   if (p) { $('motivo').textContent = p[0]; $('detalhe').textContent = p[1]; sirene(); }
-  $('vivo').textContent = p ? 'Sem sinal' : estado.teste ? 'TESTE' : 'Ao vivo';
+  const sinais = {
+    video: tImg > 0 && t - tImg <= LIMITE && estado.video !== false,
+    audio: tSom > 0 && t - tSom <= LIMITE && estado.audio && ctx.state === 'running',
+    servidor: tEstado > 0 && t - tEstado <= LIMITE && !estado.dormindo && ws?.readyState === 1
+  };
+  for (const [id, ok] of Object.entries(sinais)) {
+    $(id).classList.toggle('ok', !!ok);
+    $(id).setAttribute('aria-label', $(id).textContent + (ok ? ' disponível' : ' aguardando sinal'));
+  }
+  const vivo = !p && Object.values(sinais).every(Boolean);
+  $('vivo').classList.toggle('ok', vivo);
+  $('vivo').textContent = p ? 'Alerta' : !vivo ? 'Conectando…' : estado.teste ? 'TESTE' : 'Ao vivo';
   $('quadro').classList.toggle('barulho', t - tBarulho < 1500);
   const a = [];
   if (ctx.state !== 'running') { a.push('O som do iPhone está parado. Toque na tela para religar.'); ctx.resume().catch(() => {}); }
@@ -171,7 +224,42 @@ function vigiar() {
   $('avisos').replaceChildren(...a.map(x => Object.assign(document.createElement('p'), { className: 'aviso', textContent: x, style: 'margin:0 0 8px' })));
 }
 
-async function manterTela() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+let bloqueio, solicitando = false;
+if (!navigator.wakeLock) {
+  $('tela').checked = false;
+  $('tela').disabled = true;
+  $('estadoTela').textContent = 'Indisponível neste navegador ou conexão. Confira o repouso do aparelho.';
+}
+function desejaTela() { return ativo && !document.hidden && $('tela').checked; }
+async function manterTela() {
+  if (!navigator.wakeLock) return;
+  if (!desejaTela()) {
+    const anterior = bloqueio;
+    bloqueio = null;
+    $('estadoTela').textContent = 'Tempo normal do aparelho.';
+    await anterior?.release().catch(() => {});
+    return;
+  }
+  if (bloqueio || solicitando) return;
+  solicitando = true;
+  $('estadoTela').textContent = 'Solicitando…';
+  try {
+    const pedido = await navigator.wakeLock.request('screen');
+    if (!desejaTela()) { await pedido.release(); return; }
+    bloqueio = pedido;
+    $('estadoTela').textContent = 'Ativa enquanto a página estiver visível.';
+    pedido.addEventListener('release', () => {
+      if (bloqueio !== pedido) return;
+      bloqueio = null;
+      $('tela').checked = false;
+      $('estadoTela').textContent = 'O sistema liberou a tela. Ative novamente se necessário.';
+    });
+  } catch {
+    $('tela').checked = false;
+    $('estadoTela').textContent = 'Não foi possível manter a tela acesa.';
+  } finally { solicitando = false; }
+}
+$('tela').onchange = manterTela;
 
 $('comecar').onclick = () => {
   if ($('codigo').value.trim().length !== 10) { $('erro').hidden = false; $('erro').textContent = 'Digite os 10 caracteres do código.'; $('pedeCodigo').hidden = false; return; }
@@ -182,13 +270,13 @@ $('comecar').onclick = () => {
   ganho = ctx.createGain(); ganho.gain.value = mudo ? 0 : +$('volume').value;
   const lim = ctx.createDynamicsCompressor(); ganho.connect(lim).connect(ctx.destination);
   estado = { video: true, audio: true, tomada: true, bateria: 100 };
-  tImg = tSom = tEstado = Date.now(); proximo = 0; avisoSaida = ''; aceito = false; ativo = true;
+  inicio = Date.now(); tImg = tSom = tEstado = 0; proximo = 0; avisoSaida = ''; aceito = false; ativo = true;
   $('erro').hidden = true; $('inicio').hidden = true; $('monitor').hidden = false;
-  manterTela(); conectar();
+  manterTela(); conectar(); vigiar();
   timers = [setInterval(vigiar, 1000), setInterval(() => { if (ws?.readyState === 1) ws.send('oi'); }, 2000)];
 };
 function parar(msg) {
-  ativo = false; timers.forEach(clearInterval); ws?.close();
+  ativo = false; manterTela(); alarmeAte = 0; timers.forEach(clearInterval); ws?.close();
   $('alarme').hidden = true; $('monitor').hidden = true; $('inicio').hidden = false;
   $('erro').hidden = !msg; $('erro').textContent = msg || '';
 }
@@ -196,13 +284,17 @@ $('parar').onclick = $('sair').onclick = () => parar();
 $('testar').onclick = () => { alarmeAte = Date.now() + 3000; vigiar(); };
 $('mudo').onclick = () => { mudo = !mudo; ganho.gain.value = mudo ? 0 : +$('volume').value;
   $('mudo').textContent = mudo ? 'Ouvir bebê' : 'Silenciar bebê'; $('mudo').setAttribute('aria-pressed', mudo); };
-$('volume').oninput = () => { if (!mudo) ganho.gain.value = +$('volume').value; };
+$('sens').oninput = () => { $('valorSens').textContent = $('sens').value + ' / 10'; };
+$('volume').oninput = () => {
+  $('valorVolume').textContent = Number($('volume').value).toLocaleString('pt-BR');
+  if (!mudo) ganho.gain.value = +$('volume').value;
+};
 document.addEventListener('click', () => { if (ativo && ctx.state !== 'running') ctx.resume(); });
 
 let saiu = 0;
 document.addEventListener('visibilitychange', () => {
   if (!ativo) return;
-  if (document.hidden) { saiu = Date.now(); return; }
+  if (document.hidden) { saiu = Date.now(); manterTela(); return; }
   const s = Math.round((Date.now() - saiu) / 1000);
   if (s > 5) avisoSaida = `Esta página ficou ${s} s em segundo plano. Nesse tempo o alarme pode não ter funcionado.`;
   manterTela(); ctx.resume();

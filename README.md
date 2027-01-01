@@ -1,4 +1,4 @@
-<img src="icone.png" width="128" alt="Ícone do Babá de Olho: um olho com uma lua no lugar da íris">
+<img src="icone.png" width="128" alt="Ícone do Babá de Olho: um monitor com uma lua dormindo e duas estrelas">
 
 # Babá de Olho: use o MacBook como babá eletrônica e veja o bebê no iPhone
 
